@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APEX // LIFT — Smart Workout & 1RM Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #fafafa;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+        /* Smooth transitions */
+        .tab-active {
+            background-color: #10b981;
+            color: #09090b;
+            font-weight: 700;
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100 selection:bg-emerald-500 selection:text-zinc-950">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 10.5v3M22 10.5v3M12 6.5v11"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight leading-none">APEX <span class="text-emerald-400">//</span> LIFT</h1>
+                    <p class="text-[11px] text-zinc-400 font-medium tracking-wide uppercase mt-0.5">Smart Split & 1RM Engine</p>
+                </div>
+            </div>
+
+            <!-- View Switcher -->
+            <nav class="flex items-center bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                <button onclick="switchView('workout')" id="nav-workout" class="tab-active px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition-all duration-200 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span>Train</span>
+                </button>
+                <button onclick="switchView('analytics')" id="nav-analytics" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm text-zinc-400 hover:text-zinc-100 transition-all duration-200 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                    <span>Progress & 1RM</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 pb-28">
+
+        <!-- ==================== VIEW 1: ACTIVE WORKOUT ==================== -->
+        <section id="view-workout" class="space-y-6">
+
+            <!-- Smart Rotation Banner & Routine Selector -->
+            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800/80">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold mb-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span id="rotation-status-text">Up Next in Your Rotation</span>
+                        </div>
+                        <h2 id="active-workout-title" class="text-xl sm:text-2xl font-bold text-white">1. Push A (Chest / Horizontal)</h2>
+                    </div>
+
+                    <div class="flex items-center gap-2 self-start sm:self-center">
+                        <button onclick="openNewRoutineModal()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold border border-zinc-700 transition flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                            New Split
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Horizontal Workout Switcher Pills -->
+                <div class="pt-3.5 flex items-center gap-2 overflow-x-auto pb-1" id="routine-pills-container">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Action Bar: Add Exercise Search Trigger & Unit Toggle -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <button onclick="openExerciseSearchModal()" class="flex-1 bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-700/80 hover:border-emerald-500/50 rounded-2xl p-3.5 px-4 text-left flex items-center justify-between group transition-all shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        </div>
+                        <div>
+                            <span class="text-sm font-semibold text-zinc-100 block">Search & Add Exercise to Workout</span>
+                            <span class="text-xs text-zinc-400">Browse library with form cues & target muscles</span>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-semibold group-hover:bg-emerald-500 group-hover:text-zinc-950 transition">+ Add</span>
+                </button>
+
+                <!-- Weight Unit Selector -->
+                <div class="flex items-center justify-between sm:justify-end gap-2 bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5">
+                    <span class="text-xs text-zinc-400 font-medium">Units:</span>
+                    <div class="flex bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+                        <button onclick="setUnit('lbs')" id="unit-lbs" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-zinc-800 text-white transition">LBS</button>
+                        <button onclick="setUnit('kg')" id="unit-kg" class="px-2.5 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">KG</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Exercises List in Current Workout -->
+            <div id="workout-exercises-list" class="space-y-4">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+            <!-- Complete Workout Footer Card -->
+            <div id="complete-workout-card" class="bg-gradient-to-r from-zinc-900 via-zinc-900 to-emerald-950/30 border border-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-base font-bold text-white">Finished with this session?</h3>
+                    <p id="next-workout-preview" class="text-xs text-zinc-400 mt-0.5">Completing saves your 1RM data and queues your next routine.</p>
+                </div>
+                <button onclick="completeCurrentWorkout()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-zinc-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span>Complete Workout & Advance</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: PROGRESS & 1RM ANALYTICS ==================== -->
+        <section id="view-analytics" class="hidden space-y-6">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Estimated 1-Rep Max Progression</h2>
+                        <p class="text-xs text-zinc-400 mt-0.5">Calculated dynamically using the Brzycki / Epley strength formula</p>
+                    </div>
+
+                    <!-- Exercise Selector for Chart -->
+                    <div class="w-full sm:w-64">
+                        <label for="chart-exercise-select" class="block text-[11px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">Select Lift</label>
+                        <select id="chart-exercise-select" onchange="renderTrendChart()" class="w-full bg-zinc-950 border border-zinc-700 text-zinc-100 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-emerald-500">
+                            <!-- Populated via JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Summary Stat Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                    <div class="bg-zinc-950/80 border border-zinc-800/90 rounded-xl p-3.5">
+                        <span class="text-xs text-zinc-400 block">Current Est. 1RM</span>
+                        <span id="stat-current-1rm" class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-400 mt-1 block">--</span>
+                    </div>
+                    <div class="bg-zinc-950/80 border border-zinc-800/90 rounded-xl p-3.5">
+                        <span class="text-xs text-zinc-400 block">All-Time Peak 1RM</span>
+                        <span id="stat-peak-1rm" class="text-xl sm:text-2xl font-extrabold font-mono-num text-white mt-1 block">--</span>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-zinc-950/80 border border-zinc-800/90 rounded-xl p-3.5">
+                        <span class="text-xs text-zinc-400 block">Total Progress</span>
+                        <span id="stat-delta-1rm" class="text-xl sm:text-2xl font-extrabold font-mono-num text-teal-400 mt-1 block">--</span>
+                    </div>
+                </div>
+
+                <!-- D3 Responsive Chart Container -->
+                <div class="bg-zinc-950 border border-zinc-800/80 rounded-2xl p-4 relative">
+                    <div id="d3-chart-container" class="w-full h-64 sm:h-80"></div>
+                </div>
+            </div>
+
+            <!-- Recent Workout History Log -->
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-bold text-white">Recent Session Logs</h3>
+                    <button onclick="resetDemoData()" class="text-xs text-zinc-400 hover:text-rose-400 underline transition">Reset Sample Data</button>
+                </div>
+                <div id="history-log-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL: EXERCISE SEARCH & LIBRARY ==================== -->
+    <div id="search-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-zinc-900 border border-zinc-800 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
+            <!-- Modal Header -->
+            <div class="p-4 sm:p-5 border-b border-zinc-800 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Exercise Library</h3>
+                    <p class="text-xs text-zinc-400">Search by name or muscle group to add to your routine</p>
+                </div>
+                <button onclick="closeExerciseSearchModal()" class="w-9 h-9 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Search & Filter Inputs -->
+            <div class="p-4 bg-zinc-950/60 border-b border-zinc-800/80 space-y-3">
+                <div class="relative">
+                    <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input type="text" id="exercise-search-input" oninput="filterExerciseLibrary()" placeholder="Search e.g. Bench Press, Squat, Lat Pulldown..." class="w-full bg-zinc-900 border border-zinc-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500">
+                </div>
+                <!-- Muscle Category Chips -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="muscle-filter-chips">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Search Results List -->
+            <div id="search-results-container" class="flex-1 overflow-y-auto p-4 space-y-2.5">
+                <!-- Populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CREATE NEW WORKOUT SPLIT ==================== -->
+    <div id="new-routine-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-1">Create New Workout Split</h3>
+            <p class="text-xs text-zinc-400 mb-4">Add another routine to your automatic rotation cycle.</p>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Workout Name</label>
+                    <input type="text" id="new-routine-name" placeholder="e.g., Upper Body Power, Full Body B..." class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button onclick="closeNewRoutineModal()" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition">Cancel</button>
+                    <button onclick="createNewRoutine()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold transition">Create Routine</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. EXERCISE DATABASE WITH EXPERT FORM CUES
+        // =========================================================================
+        const EXERCISE_LIBRARY = [
+            // --- CHEST ---
+            {
+                id: 'bench-press',
+                name: 'Barbell Bench Press',
+                muscle: 'Chest',
+                equipment: 'Barbell',
+                cues: [
+                    'Retract and depress your shoulder blades into the bench before unracking.',
+                    'Keep wrists stacked directly over elbows; lower the bar to mid-chest/sternum.',
+                    'Drive feet firmly into the floor for leg drive without lifting glutes off the pad.'
+                ]
+            },
+            {
+                id: 'flat-db-bench-press',
+                name: 'Flat Dumbbell Bench Press',
+                muscle: 'Chest',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Set shoulder blades back and down into the pad with a slight natural thoracic arch.',
+                    'Lower dumbbells with elbows tucked ~45° until hands reach chest level for a deep stretch.',
+                    'Press weights up and slightly inward without clanking them together at the top.'
+                ]
+            },
+            {
+                id: 'incline-db-press',
+                name: 'Incline Dumbbell Press',
+                muscle: 'Chest',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Set bench angle to 30°–45° to bias the upper clavicular chest fibers.',
+                    'Tuck elbows at a ~45-degree angle from your torso rather than flaring out 90°.',
+                    'Control the eccentric descent for 2 seconds and press smoothly without clanking weights.'
+                ]
+            },
+            {
+                id: 'incline-barbell-press',
+                name: 'Incline Barbell Bench Press',
+                muscle: 'Chest',
+                equipment: 'Barbell',
+                cues: [
+                    'Set the bench to 30° and unrack with wrists stacked directly over forearms.',
+                    'Touch the bar high on your upper chest just below the collarbone.',
+                    'Keep your upper back tight against the pad and drive elbows up and in.'
+                ]
+            },
+            {
+                id: 'incline-db-banded-fly',
+                name: 'Incline DB / Banded Flyes',
+                muscle: 'Chest',
+                equipment: 'Dumbbells / Band',
+                cues: [
+                    'Set bench to 30° and maintain a soft, fixed bend in your elbows throughout.',
+                    'Open arms wide until you feel a deep stretch across the upper pecs without shoulder strain.',
+                    'Bring weights together in a wide hugging arc and squeeze the upper chest at the top.'
+                ]
+            },
+            {
+                id: 'cable-chest-fly',
+                name: 'Standing Cable Chest Fly',
+                muscle: 'Chest',
+                equipment: 'Cable',
+                cues: [
+                    'Take a staggered stance for stability and maintain a slight, fixed bend in your elbows.',
+                    'Bring your hands together in a wide hugging arc rather than pressing forward.',
+                    'Control the stretch on the way back until elbows align with your torso.'
+                ]
+            },
+            {
+                id: 'chest-dips',
+                name: 'Chest Dips',
+                muscle: 'Chest',
+                equipment: 'Bodyweight',
+                cues: [
+                    'Lean your torso forward ~20°–30° and allow elbows to flare slightly to emphasize lower chest.',
+                    'Lower until shoulders are slightly below elbows without rolling shoulders forward.',
+                    'Press through the palms to full lockout while keeping core braced.'
+                ]
+            },
+            {
+                id: 'pec-deck-fly',
+                name: 'Machine Pec Deck Fly',
+                muscle: 'Chest',
+                equipment: 'Machine',
+                cues: [
+                    'Adjust the seat so handles align with mid-chest level.',
+                    'Keep shoulder blades pinned flat against the backrest throughout the squeeze.',
+                    'Pause for 1 second at peak contraction before resisting the return.'
+                ]
+            },
+            {
+                id: 'push-ups',
+                name: 'Weighted / Deficit Push-Ups',
+                muscle: 'Chest',
+                equipment: 'Bodyweight',
+                cues: [
+                    'Maintain a rigid plank from head to heels with glutes and abs braced.',
+                    'Screw palms into the floor so elbows track back at ~45° from your ribs.',
+                    'Touch chest to floor and protract shoulder blades fully at the top.'
+                ]
+            },
+
+            // --- SHOULDERS ---
+            {
+                id: 'overhead-press',
+                name: 'Standing Barbell OHP',
+                muscle: 'Shoulders',
+                equipment: 'Barbell',
+                cues: [
+                    'Brace your core and squeeze glutes hard to prevent excessive lower-back arch.',
+                    'Start with forearms vertical and elbows slightly in front of the bar.',
+                    'Move your head slightly back as the bar passes your face, then push your head "through the window" at lockout.'
+                ]
+            },
+            {
+                id: 'seated-db-shoulder-press',
+                name: 'Seated Dumbbell Shoulder Press',
+                muscle: 'Shoulders',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Set bench upright (80°–85°) and press lower back firmly into the pad.',
+                    'Keep elbows slightly tucked forward in the scapular plane rather than flared straight out.',
+                    'Lower dumbbells until they reach ear/chin level and press smoothly overhead.'
+                ]
+            },
+            {
+                id: 'arnold-press',
+                name: 'Dumbbell Arnold Press',
+                muscle: 'Shoulders',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Start with dumbbells in front of your shoulders, palms facing your chest.',
+                    'Rotate palms outward smoothly as you press overhead into the scapular plane.',
+                    'Reverse the rotation under control on the descent without shrugging traps.'
+                ]
+            },
+            {
+                id: 'lateral-raise',
+                name: 'DB Lateral Raises',
+                muscle: 'Shoulders',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Lead with your elbows and raise slightly forward in the scapular plane (~20°).',
+                    'Keep traps relaxed and shoulders depressed away from your ears.',
+                    'Stop at shoulder height and lower slowly under full control.'
+                ]
+            },
+            {
+                id: 'cable-lateral-raise',
+                name: 'Single-Arm Cable Lateral Raise',
+                muscle: 'Shoulders',
+                equipment: 'Cable',
+                cues: [
+                    'Set pulley to wrist height and stand sideways with your working arm across your body.',
+                    'Sweep the handle out in a wide arc until your arm is parallel to the floor.',
+                    'Maintain constant tension at the bottom—do not let the weight stack rest.'
+                ]
+            },
+            {
+                id: 'db-upright-row',
+                name: 'DB Upright Rows',
+                muscle: 'Shoulders',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Hold dumbbells slightly wider than shoulder width to keep shoulders in an impingement-free path.',
+                    'Lead the pull with your elbows up and out until upper arms reach parallel to the floor.',
+                    'Keep wrists neutral and avoid jerking with lower-back momentum.'
+                ]
+            },
+            {
+                id: 'incline-rear-delt-fly',
+                name: 'Incline DB Rear Delt Flyes',
+                muscle: 'Shoulders',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Lie chest-down on a 30°–45° incline bench with arms hanging straight down.',
+                    'Sweep dumbbells out wide at a ~45° angle from your torso—think "pushing walls apart."',
+                    'Keep shoulder blades relatively neutral so the rear delts do the work instead of mid-traps.'
+                ]
+            },
+            {
+                id: 'banded-face-pulls',
+                name: 'Banded / Cable Face Pulls',
+                muscle: 'Shoulders',
+                equipment: 'Band / Cable',
+                cues: [
+                    'Anchor at eye height and grip with thumbs pointing backward.',
+                    'Pull the center toward your forehead while externally rotating your hands.',
+                    'Squeeze rear delts and upper back for a full beat on every rep.'
+                ]
+            },
+            {
+                id: 'reverse-pec-deck',
+                name: 'Reverse Pec Deck Rear Delt Fly',
+                muscle: 'Shoulders',
+                equipment: 'Machine',
+                cues: [
+                    'Sit tall with chest pressed firmly against the front pad.',
+                    'Push the handles back in a wide arc using your rear delts rather than squeezing shoulder blades together.',
+                    'Keep wrists neutral and control the negative without letting plates slam.'
+                ]
+            },
+
+            // --- TRICEPS ---
+            {
+                id: 'banded-tricep-pushdown',
+                name: 'Banded / Cable Tricep Pushdowns',
+                muscle: 'Triceps',
+                equipment: 'Band / Cable',
+                cues: [
+                    'Pin your upper arms tightly to your sides; only your forearms should move.',
+                    'Spread the band/rope ends apart at the bottom for peak lateral-head contraction.',
+                    'Control the return up to 90° elbow flexion without letting shoulders roll forward.'
+                ]
+            },
+            {
+                id: 'skullcrushers',
+                name: 'Skullcrushers (Lying Tricep Extension)',
+                muscle: 'Triceps',
+                equipment: 'Barbell / EZ-Bar',
+                cues: [
+                    'Angle your upper arms slightly back toward your head to maintain constant tension at lockout.',
+                    'Lower the bar slowly behind your forehead/crown for a deep long-head stretch.',
+                    'Keep elbows pointed toward the ceiling and avoid flaring them wide.'
+                ]
+            },
+            {
+                id: 'overhead-db-tricep-ext',
+                name: 'Overhead DB Tricep Extensions',
+                muscle: 'Triceps',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Brace your ribs down and keep upper arms vertical beside your ears.',
+                    'Lower the dumbbell deep behind your head to maximize long-head tricep stretch.',
+                    'Extend cleanly to lockout without flaring elbows excessively wide.'
+                ]
+            },
+            {
+                id: 'close-grip-pushup-bench-dip',
+                name: 'Close-Grip Push-Ups / Bench Dips',
+                muscle: 'Triceps',
+                equipment: 'Bodyweight',
+                cues: [
+                    'Keep elbows tucked tight alongside your ribs throughout every rep.',
+                    'Lower chest/hips under full control until elbows reach ~90 degrees.',
+                    'Drive forcefully through the palms to full tricep lockout.'
+                ]
+            },
+            {
+                id: 'close-grip-bench',
+                name: 'Close-Grip Barbell Bench Press',
+                muscle: 'Triceps',
+                equipment: 'Barbell',
+                cues: [
+                    'Grip the bar roughly shoulder-width apart to protect wrists while loading triceps.',
+                    'Keep elbows tucked close to your ribs throughout the descent and press.',
+                    'Touch lower on the sternum and drive forcefully to lockout.'
+                ]
+            },
+
+            // --- BACK ---
+            {
+                id: 'pull-ups',
+                name: 'Weighted / BW Pull-Ups',
+                muscle: 'Back',
+                equipment: 'Bodyweight',
+                cues: [
+                    'Start from a dead hang with shoulders actively depressed and engaged.',
+                    'Think about driving elbows down to your hips and pulling chest to the bar.',
+                    'Control the descent all the way down for a full lat stretch.'
+                ]
+            },
+            {
+                id: 'chin-ups',
+                name: 'Underhand Chin-Ups',
+                muscle: 'Back',
+                equipment: 'Bodyweight',
+                cues: [
+                    'Use a shoulder-width supinated (palms-facing-you) grip.',
+                    'Keep chest proud and pull elbows down toward your ribs until chin clears the bar.',
+                    'Lower smoothly for 2–3 seconds to full arm extension.'
+                ]
+            },
+            {
+                id: 'chest-supported-incline-db-row',
+                name: 'Chest-Supported Incline DB Rows',
+                muscle: 'Back',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Set bench to 30°–45° and keep chest glued to the pad to eliminate momentum.',
+                    'Pull dumbbells back toward your hip pockets while squeezing shoulder blades together.',
+                    'Allow shoulders to protract forward at the bottom for a complete mid-back stretch.'
+                ]
+            },
+            {
+                id: 'banded-straight-arm-pulldown',
+                name: 'Banded / Cable Straight-Arm Pulldowns',
+                muscle: 'Back',
+                equipment: 'Band / Cable',
+                cues: [
+                    'Hinge slightly at the hips with core braced and keep a slight, locked bend in elbows.',
+                    'Sweep hands down toward your thighs by depressing and engaging your lats.',
+                    'Pause with hands at hips and resist the band slowly back overhead.'
+                ]
+            },
+            {
+                id: 'barbell-row',
+                name: 'Pendlay / Bent-Over Barbell Rows',
+                muscle: 'Back',
+                equipment: 'Barbell',
+                cues: [
+                    'Hinge at the hips with a flat, braced spine (torso parallel for Pendlay, ~45° for Bent-Over).',
+                    'Pull the bar explosively toward your lower ribs/sternum by driving elbows back.',
+                    'Control the negative and avoid jerking your torso upward.'
+                ]
+            },
+            {
+                id: 'single-arm-db-row',
+                name: 'Single-Arm DB Rows',
+                muscle: 'Back',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Brace your non-working hand firmly on a bench with a flat, neutral spine.',
+                    'Pull the dumbbell back toward your hip pocket rather than straight up to your chest.',
+                    'Keep hips square to the floor and avoid twisting your torso at the top.'
+                ]
+            },
+            {
+                id: 'barbell-db-shrugs',
+                name: 'Barbell / DB Shrugs',
+                muscle: 'Back',
+                equipment: 'Barbell / Dumbbells',
+                cues: [
+                    'Elevate shoulders straight up toward your ears without rolling them forward or backward.',
+                    'Hold peak contraction at the top for a full 1–2 second count.',
+                    'Lower under control into a deep stretch at the bottom.'
+                ]
+            },
+            {
+                id: 'lat-pulldown',
+                name: 'Wide-Grip Lat Pulldown',
+                muscle: 'Back',
+                equipment: 'Cable',
+                cues: [
+                    'Initiate the pull by depressing your shoulder blades down before bending elbows.',
+                    'Drive elbows down toward your hips and bring the bar to your upper chest.',
+                    'Maintain a slight, stable torso lean—do not swing backward.'
+                ]
+            },
+            {
+                id: 'seated-cable-row',
+                name: 'Seated V-Bar Cable Row',
+                muscle: 'Back',
+                equipment: 'Cable',
+                cues: [
+                    'Sit tall with chest proud and knees slightly bent—avoid rounding your lower back.',
+                    'Pull the handle toward your lower abdomen while drawing shoulders back and down.',
+                    'Allow shoulder blades to protract slightly at the bottom for a deep mid-back stretch.'
+                ]
+            },
+            {
+                id: 'deadlift',
+                name: 'Conventional Deadlift',
+                muscle: 'Back',
+                equipment: 'Barbell',
+                cues: [
+                    'Position the barbell directly over mid-foot (about 1 inch from shins).',
+                    'Pull the slack out of the bar, engage lats ("squeeze oranges in armpits"), and flatten your back.',
+                    'Push the floor away with your legs first, then drive hips forward once the bar passes your knees.'
+                ]
+            },
+
+            // --- BICEPS ---
+            {
+                id: 'barbell-curl',
+                name: 'Barbell Bicep Curls',
+                muscle: 'Biceps',
+                equipment: 'Barbell',
+                cues: [
+                    'Keep elbows locked by your ribs; avoid swinging them forward at the top.',
+                    'Grip shoulder-width apart and squeeze biceps hard at peak contraction.',
+                    'Lower the bar slowly for 2–3 seconds to maximize mechanical tension.'
+                ]
+            },
+            {
+                id: 'hammer-curl',
+                name: 'DB Hammer Curls',
+                muscle: 'Biceps',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Maintain a neutral palms-facing-in grip throughout the entire movement.',
+                    'Keep upper arms stationary at your sides without shrugging your shoulders.',
+                    'Control the lowering phase to target the brachialis and forearms.'
+                ]
+            },
+            {
+                id: 'incline-db-curl',
+                name: 'Incline DB Curls',
+                muscle: 'Biceps',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Set bench to 45°–60° and let arms hang straight down behind your torso.',
+                    'Keep elbows pinned in place as you curl up to stretch the long head of the bicep.',
+                    'Rotate pinkies outward at the top and lower all the way to full extension.'
+                ]
+            },
+            {
+                id: 'preacher-curl',
+                name: 'Machine / EZ-Bar Preacher Curl',
+                muscle: 'Biceps',
+                equipment: 'Machine / Barbell',
+                cues: [
+                    'Nestle the backs of your upper arms flat against the pad with armpits snug at the top edge.',
+                    'Lower the weight smoothly until arms are nearly extended without hyperextending elbows.',
+                    'Curl upward smoothly without lifting your elbows off the pad.'
+                ]
+            },
+            {
+                id: 'concentration-curl',
+                name: 'Seated Concentration Curl',
+                muscle: 'Biceps',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Brace the back of your upper arm firmly against your inner thigh.',
+                    'Curl the dumbbell toward your opposite shoulder while supinating your wrist.',
+                    'Lower slowly without letting your shoulder drop forward.'
+                ]
+            },
+
+            // --- LEGS ---
+            {
+                id: 'back-squat',
+                name: 'High-Bar Back Squat',
+                muscle: 'Legs',
+                equipment: 'Barbell',
+                cues: [
+                    'Rest bar high across upper traps, take a deep 360° belly breath, and brace core hard.',
+                    'Break at hips and knees simultaneously with an upright torso; track knees over toes.',
+                    'Keep weight balanced over mid-foot and drive up evenly out of the hole.'
+                ]
+            },
+            {
+                id: 'hip-thrust',
+                name: 'Barbell Hip Thrusts',
+                muscle: 'Legs',
+                equipment: 'Barbell',
+                cues: [
+                    'Rest upper back just below shoulder blades on the bench with shins vertical at the top.',
+                    'Tuck your chin slightly and keep ribs down—avoid hyperextending your lower back.',
+                    'Drive through your heels and hold a hard glute squeeze at full hip extension.'
+                ]
+            },
+            {
+                id: 'bulgarian-split-squat',
+                name: 'DB Bulgarian Split Squats',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Place your back laces on the bench and take a comfortable stride forward with the working leg.',
+                    'Lower straight down until your back knee hovers just above the floor.',
+                    'Drive through the full foot of your front leg while keeping torso slightly hinged forward.'
+                ]
+            },
+            {
+                id: 'standing-calf-raise',
+                name: 'Single-Leg Standing Calf Raises',
+                muscle: 'Legs',
+                equipment: 'Bodyweight / Dumbbell',
+                cues: [
+                    'Pause for 1–2 seconds in the deep bottom stretch to eliminate Achilles tendon bounce.',
+                    'Push evenly through the ball of your big toe and second toe to full height.',
+                    'Keep working knee straight (not locked) to target the gastrocnemius.'
+                ]
+            },
+            {
+                id: 'romanian-deadlift',
+                name: 'Barbell RDL',
+                muscle: 'Legs',
+                equipment: 'Barbell',
+                cues: [
+                    'Maintain a soft, fixed knee bend—this is a pure hip hinge, not a squat.',
+                    'Push your hips straight back as if closing a car door behind you while keeping the bar close to shins.',
+                    'Stop lowering as soon as your hips stop moving backward to protect your lower back.'
+                ]
+            },
+            {
+                id: 'heel-elevated-goblet-squat',
+                name: 'Heel-Elevated DB Goblet Squats',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Elevate heels 1–2 inches on plates/wedges and hold dumbbell tight against your sternum.',
+                    'Keep torso ultra-upright and allow knees to travel freely forward over toes.',
+                    'Sink into deep knee flexion and drive smoothly up through mid-foot.'
+                ]
+            },
+            {
+                id: 'prone-banded-leg-curl',
+                name: 'Prone Banded / Lying Leg Curls',
+                muscle: 'Legs',
+                equipment: 'Band / Machine',
+                cues: [
+                    'Lie face down and press your pelvis/hip bones firmly into the floor or pad.',
+                    'Pull heels toward glutes while keeping toes pulled toward shins (dorsiflexed).',
+                    'Control the return slowly without letting your lower back arch.'
+                ]
+            },
+            {
+                id: 'seated-db-calf-raise',
+                name: 'Seated DB Calf Raises',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Place balls of feet on an elevated block/plate and rest heavy dumbbells on lower thighs.',
+                    'Drop heels into a deep soleus stretch at the bottom of every rep.',
+                    'Drive high onto your tiptoes and hold peak contraction for 1 second.'
+                ]
+            },
+            {
+                id: 'front-squat',
+                name: 'Barbell Front Squat',
+                muscle: 'Legs',
+                equipment: 'Barbell',
+                cues: [
+                    'Rest the bar across your front deltoids with elbows driven high throughout the lift.',
+                    'Keep your torso as upright as possible while sitting straight down between your heels.',
+                    'Drive elbows up out of the bottom so your upper back stays rigid.'
+                ]
+            },
+            {
+                id: 'db-reverse-lunges',
+                name: 'DB Reverse Lunges',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Step backward into a controlled lunge while keeping 80%+ of your weight on the front foot.',
+                    'Keep front shin vertical or slightly angled forward and torso leaned slightly ahead.',
+                    'Drive forcefully through the front heel and mid-foot to return to standing.'
+                ]
+            },
+            {
+                id: 'banded-lateral-walks-clamshells',
+                name: 'Banded Lateral Walks / Clamshells',
+                muscle: 'Legs',
+                equipment: 'Band',
+                cues: [
+                    'Keep constant tension on the mini-band and avoid letting knees cave inward.',
+                    'Maintain a slight athletic quarter-squat stance with toes pointed straight ahead.',
+                    'Lead each step with your heel and glute medius rather than swinging your torso.'
+                ]
+            },
+            {
+                id: 'cossack-sumo-squat',
+                name: 'DB Cossack / Wide Sumo Squats',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Take a wide stance with toes pointed outward ~30°–45° to load adductors and inner quads.',
+                    'Sit hips straight down (or shift laterally for Cossack) while keeping working heel flat.',
+                    'Drive knees outward in line with toes as you stand back up.'
+                ]
+            },
+            {
+                id: 'tibialis-raises',
+                name: 'Tibialis Raises',
+                muscle: 'Legs',
+                equipment: 'Bodyweight / Tib Bar',
+                cues: [
+                    'Lean back against a wall with heels 12–18 inches out and knees locked straight.',
+                    'Pull your toes and forefoot up toward your shins as high as possible.',
+                    'Pause for 1 second at top dorsiflexion and lower slowly to full stretch.'
+                ]
+            },
+            {
+                id: 'good-mornings',
+                name: 'Barbell Good Mornings (or SLDL)',
+                muscle: 'Legs',
+                equipment: 'Barbell',
+                cues: [
+                    'Brace your lats and 360° core tightly before unlocking your knees slightly.',
+                    'Hinge hips straight back until your torso approaches parallel with a completely flat spine.',
+                    'Drive hips forward aggressively using hamstrings and glutes to return upright.'
+                ]
+            },
+            {
+                id: 'db-step-ups',
+                name: 'DB Step-Ups',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Use a knee-height box and lean your torso slightly forward over your planted foot.',
+                    'Drive exclusively through the top working leg—avoid pushing off the back floor foot.',
+                    'Lower yourself down over a controlled 2–3 second eccentric.'
+                ]
+            },
+            {
+                id: 'bench-banded-glute-bridges',
+                name: 'Bench-Elevated Banded Glute Bridges',
+                muscle: 'Legs',
+                equipment: 'Band / Bodyweight',
+                cues: [
+                    'Place band just above knees and drive knees outward throughout the entire set.',
+                    'Keep ribs tucked down and posterior pelvic tilt at lockout so glutes take 100% of load.',
+                    'Squeeze glutes hard for 1–2 seconds at the top of every rep.'
+                ]
+            },
+            {
+                id: 'single-leg-db-rdl',
+                name: 'Single-Leg DB RDLs',
+                muscle: 'Legs',
+                equipment: 'Dumbbells',
+                cues: [
+                    'Keep hips square to the floor—do not let the non-working hip open upward.',
+                    'Hinge back with a soft knee bend while reaching your back heel toward the wall behind you.',
+                    'Drive through the mid-foot of your stance leg to return tall.'
+                ]
+            },
+            {
+                id: 'leg-press',
+                name: '45° Leg Press',
+                muscle: 'Legs',
+                equipment: 'Machine',
+                cues: [
+                    'Keep your lower back and tailbone pressed flat against the pad at all times.',
+                    'Lower the sled until knees reach at least 90° without your hips curling upward.',
+                    'Push through mid-foot and heel; avoid locking knees violently at the top.'
+                ]
+            },
+            {
+                id: 'hack-squat',
+                name: 'Machine Hack Squat',
+                muscle: 'Legs',
+                equipment: 'Machine',
+                cues: [
+                    'Press your upper back and hips firmly against the back pad throughout the set.',
+                    'Place feet slightly lower on the platform to maximize knee flexion and quad stretch.',
+                    'Descend under control into deep knee bend and push smoothly without lifting heels.'
+                ]
+            },
+            {
+                id: 'leg-extension',
+                name: 'Seated Leg Extension',
+                muscle: 'Legs',
+                equipment: 'Machine',
+                cues: [
+                    'Align your knee joint directly with the machine’s pivot axis.',
+                    'Grip the side handles tightly to anchor your hips into the seat.',
+                    'Squeeze quads hard for 1 second at full extension and lower over 2–3 seconds.'
+                ]
+            },
+            {
+                id: 'lying-leg-curl',
+                name: 'Seated / Lying Machine Hamstring Curl',
+                muscle: 'Legs',
+                equipment: 'Machine',
+                cues: [
+                    'Keep hips pressed firmly into the pad—do not let your butt rise as you curl.',
+                    'Dorsiflex your ankles (pull toes toward shins) to increase hamstring recruitment.',
+                    'Control the eccentric return all the way back to full knee extension.'
+                ]
+            },
+
+            // --- CORE ---
+            {
+                id: 'hanging-leg-raise',
+                name: 'Hanging Leg Raises',
+                muscle: 'Core',
+                equipment: 'Bodyweight',
+                cues: [
+                    'Initiate by posteriorly tilting your pelvis and curling your tailbone upward—not just swinging legs.',
+                    'Keep shoulders depressed and avoid swinging using body momentum.',
+                    'Lower legs slowly under control to maintain continuous abdominal tension.'
+                ]
+            },
+            {
+                id: 'banded-pallof-press',
+                name: 'Banded / Cable Pallof Presses',
+                muscle: 'Core',
+                equipment: 'Band / Cable',
+                cues: [
+                    'Stand perpendicular to the anchor point in an athletic quarter-squat stance.',
+                    'Press hands straight out from your sternum and resist the band pulling you into rotation.',
+                    'Hold full extension for 1–2 seconds with ribs down and glutes braced.'
+                ]
+            },
+            {
+                id: 'ab-wheel-rollout',
+                name: 'Barbell / Ab Wheel Rollouts',
+                muscle: 'Core',
+                equipment: 'Barbell / Ab Wheel',
+                cues: [
+                    'Tuck your pelvis under ("hollow body" position) and squeeze glutes before rolling out.',
+                    'Extend only as far as you can without your lower back sagging toward the floor.',
+                    'Pull back using your lats and abs while keeping arms straight.'
+                ]
+            },
+            {
+                id: 'cable-crunch',
+                name: 'Kneeling Cable Rope Crunch',
+                muscle: 'Core',
+                equipment: 'Cable',
+                cues: [
+                    'Hold the rope handles beside your temples/ears and keep your hips stationary.',
+                    'Curl your ribs down toward your pelvis—think about rounding your spine forward.',
+                    'Exhale forcefully at the bottom contraction and control the stretch upward.'
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 2. APPLICATION STATE & LOCAL STORAGE PERSISTENCE
+        // =========================================================================
+        const STORAGE_KEY = 'apex_lift_state_v2';
+
+        function getDefaultState() {
+            const now = Date.now();
+            const dayMs = 86400000;
+
+            return {
+                unit: 'lbs',
+                lastCompletedWorkoutId: 'workout-legs-d', // Opens directly to 1. Push A ("next workout")
+                activeWorkoutId: 'workout-push-a',
+                selectedMuscleFilter: 'All',
+                workouts: [
+                    {
+                        id: 'workout-push-a',
+                        name: '1. Push A (Chest / Horizontal)',
+                        exercises: [
+                            { exerciseId: 'bench-press', weight: 185, reps: 6, prescription: '3×5–8', supersetId: null },
+                            { exerciseId: 'incline-db-press', weight: 65, reps: 10, prescription: '3×8–12', supersetId: 'ss-pa-1' },
+                            { exerciseId: 'banded-tricep-pushdown', weight: 45, reps: 15, prescription: '3×15–20', supersetId: 'ss-pa-1' },
+                            { exerciseId: 'chest-dips', weight: 25, reps: 10, prescription: '3×8–12', supersetId: 'ss-pa-2' },
+                            { exerciseId: 'lateral-raise', weight: 25, reps: 14, prescription: '4×12–15', supersetId: 'ss-pa-2' },
+                            { exerciseId: 'skullcrushers', weight: 75, reps: 10, prescription: 'Finisher: 3×10–12', supersetId: null }
+                        ]
+                    },
+                    {
+                        id: 'workout-legs-a',
+                        name: '2. Legs A (Heavy Quads)',
+                        exercises: [
+                            { exerciseId: 'back-squat', weight: 225, reps: 6, prescription: '3×5–8', supersetId: null },
+                            { exerciseId: 'hip-thrust', weight: 245, reps: 10, prescription: '3×8–12', supersetId: null },
+                            { exerciseId: 'bulgarian-split-squat', weight: 50, reps: 9, prescription: '3×8–10/leg', supersetId: 'ss-la-1' },
+                            { exerciseId: 'hanging-leg-raise', weight: 0, reps: 12, prescription: '3×10–15', supersetId: 'ss-la-1' },
+                            { exerciseId: 'standing-calf-raise', weight: 45, reps: 14, prescription: 'Finisher: 4×12–15', supersetId: null }
+                        ]
+                    },
+                    {
+                        id: 'workout-pull-a',
+                        name: '3. Pull A (Vertical / Width)',
+                        exercises: [
+                            { exerciseId: 'pull-ups', weight: 25, reps: 8, prescription: '3×6–10', supersetId: null },
+                            { exerciseId: 'chest-supported-incline-db-row', weight: 60, reps: 10, prescription: '3×8–12', supersetId: 'ss-pla-1' },
+                            { exerciseId: 'barbell-curl', weight: 80, reps: 10, prescription: '3×8–12', supersetId: 'ss-pla-1' },
+                            { exerciseId: 'banded-straight-arm-pulldown', weight: 40, reps: 14, prescription: '3×12–15', supersetId: 'ss-pla-2' },
+                            { exerciseId: 'incline-rear-delt-fly', weight: 20, reps: 14, prescription: '4×12–15', supersetId: 'ss-pla-2' },
+                            { exerciseId: 'hammer-curl', weight: 35, reps: 11, prescription: 'Finisher: 3×10–12', supersetId: null }
+                        ]
+                    },
+                    {
+                        id: 'workout-legs-b',
+                        name: '4. Legs B (Heavy Hamstrings / Hinge)',
+                        exercises: [
+                            { exerciseId: 'romanian-deadlift', weight: 205, reps: 7, prescription: '3×6–8', supersetId: null },
+                            { exerciseId: 'heel-elevated-goblet-squat', weight: 75, reps: 11, prescription: '3×10–12', supersetId: 'ss-lb-1' },
+                            { exerciseId: 'prone-banded-leg-curl', weight: 35, reps: 14, prescription: '3×12–15', supersetId: 'ss-lb-1' },
+                            { exerciseId: 'seated-db-calf-raise', weight: 70, reps: 18, prescription: '4×15–20', supersetId: 'ss-lb-2' },
+                            { exerciseId: 'banded-pallof-press', weight: 30, reps: 12, prescription: '3×12–15/side', supersetId: 'ss-lb-2' }
+                        ]
+                    },
+                    {
+                        id: 'workout-push-b',
+                        name: '5. Push B (Shoulders / Vertical)',
+                        exercises: [
+                            { exerciseId: 'overhead-press', weight: 125, reps: 6, prescription: '3×5–8', supersetId: null },
+                            { exerciseId: 'flat-db-bench-press', weight: 75, reps: 10, prescription: '3×8–12', supersetId: null },
+                            { exerciseId: 'incline-db-banded-fly', weight: 35, reps: 13, prescription: '3×12–15', supersetId: 'ss-pb-1' },
+                            { exerciseId: 'overhead-db-tricep-ext', weight: 65, reps: 11, prescription: '3×10–12', supersetId: 'ss-pb-1' },
+                            { exerciseId: 'db-upright-row', weight: 35, reps: 13, prescription: '4×12–15', supersetId: 'ss-pb-2' },
+                            { exerciseId: 'close-grip-pushup-bench-dip', weight: 0, reps: 15, prescription: '3×AMRAP', supersetId: 'ss-pb-2' }
+                        ]
+                    },
+                    {
+                        id: 'workout-legs-c',
+                        name: '6. Legs C (Unilateral / Adductors / Glute Med)',
+                        exercises: [
+                            { exerciseId: 'front-squat', weight: 165, reps: 8, prescription: '3×8–10', supersetId: null },
+                            { exerciseId: 'db-reverse-lunges', weight: 50, reps: 10, prescription: '3×10–12/leg', supersetId: 'ss-lc-1' },
+                            { exerciseId: 'banded-lateral-walks-clamshells', weight: 25, reps: 16, prescription: '3×15–20/side', supersetId: 'ss-lc-1' },
+                            { exerciseId: 'cossack-sumo-squat', weight: 60, reps: 11, prescription: '3×10–12', supersetId: 'ss-lc-2' },
+                            { exerciseId: 'tibialis-raises', weight: 20, reps: 18, prescription: '3×15–20', supersetId: 'ss-lc-2' }
+                        ]
+                    },
+                    {
+                        id: 'workout-pull-b',
+                        name: '7. Pull B (Horizontal / Thickness)',
+                        exercises: [
+                            { exerciseId: 'barbell-row', weight: 165, reps: 7, prescription: '3×6–8', supersetId: null },
+                            { exerciseId: 'chin-ups', weight: 20, reps: 9, prescription: '3×8–12', supersetId: null },
+                            { exerciseId: 'single-arm-db-row', weight: 70, reps: 11, prescription: '3×10–12/arm', supersetId: 'ss-plb-1' },
+                            { exerciseId: 'incline-db-curl', weight: 30, reps: 11, prescription: '3×10–12', supersetId: 'ss-plb-1' },
+                            { exerciseId: 'barbell-db-shrugs', weight: 185, reps: 14, prescription: '3×12–15', supersetId: 'ss-plb-2' },
+                            { exerciseId: 'banded-face-pulls', weight: 35, reps: 18, prescription: '3×15–20', supersetId: 'ss-plb-2' }
+                        ]
+                    },
+                    {
+                        id: 'workout-legs-d',
+                        name: '8. Legs D (Glute-Ham / Metabolic)',
+                        exercises: [
+                            { exerciseId: 'good-mornings', weight: 135, reps: 9, prescription: '3×8–10', supersetId: null },
+                            { exerciseId: 'db-step-ups', weight: 45, reps: 11, prescription: '3×10–12/leg', supersetId: 'ss-ld-1' },
+                            { exerciseId: 'bench-banded-glute-bridges', weight: 45, reps: 18, prescription: '3×15–20', supersetId: 'ss-ld-1' },
+                            { exerciseId: 'single-leg-db-rdl', weight: 45, reps: 10, prescription: '3×10–12/leg', supersetId: 'ss-ld-2' },
+                            { exerciseId: 'ab-wheel-rollout', weight: 0, reps: 12, prescription: '3×10–15', supersetId: 'ss-ld-2' }
+                        ]
+                    }
+                ],
+                // Pre-seeded realistic 1RM progression history so user immediately sees rich trend charts
+                history: [
+                    { date: new Date(now - 28 * dayMs).toISOString(), workoutName: '1. Push A', exerciseId: 'bench-press', weight: 165, reps: 6, est1RM: 198 },
+                    { date: new Date(now - 21 * dayMs).toISOString(), workoutName: '1. Push A', exerciseId: 'bench-press', weight: 170, reps: 6, est1RM: 204 },
+                    { date: new Date(now - 14 * dayMs).toISOString(), workoutName: '1. Push A', exerciseId: 'bench-press', weight: 175, reps: 7, est1RM: 216 },
+                    { date: new Date(now - 7 * dayMs).toISOString(), workoutName: '1. Push A', exerciseId: 'bench-press', weight: 180, reps: 6, est1RM: 216 },
+                    { date: new Date(now - 3 * dayMs).toISOString(), workoutName: '1. Push A', exerciseId: 'bench-press', weight: 185, reps: 6, est1RM: 222 },
+
+                    { date: new Date(now - 26 * dayMs).toISOString(), workoutName: '2. Legs A', exerciseId: 'back-squat', weight: 195, reps: 6, est1RM: 234 },
+                    { date: new Date(now - 19 * dayMs).toISOString(), workoutName: '2. Legs A', exerciseId: 'back-squat', weight: 205, reps: 6, est1RM: 246 },
+                    { date: new Date(now - 12 * dayMs).toISOString(), workoutName: '2. Legs A', exerciseId: 'back-squat', weight: 215, reps: 6, est1RM: 258 },
+                    { date: new Date(now - 5 * dayMs).toISOString(), workoutName: '2. Legs A', exerciseId: 'back-squat', weight: 225, reps: 6, est1RM: 270 },
+
+                    { date: new Date(now - 24 * dayMs).toISOString(), workoutName: '7. Pull B', exerciseId: 'barbell-row', weight: 145, reps: 7, est1RM: 179 },
+                    { date: new Date(now - 16 * dayMs).toISOString(), workoutName: '7. Pull B', exerciseId: 'barbell-row', weight: 155, reps: 7, est1RM: 191 },
+                    { date: new Date(now - 8 * dayMs).toISOString(), workoutName: '7. Pull B', exerciseId: 'barbell-row', weight: 165, reps: 7, est1RM: 204 },
+
+                    { date: new Date(now - 22 * dayMs).toISOString(), workoutName: '5. Push B', exerciseId: 'overhead-press', weight: 110, reps: 6, est1RM: 132 },
+                    { date: new Date(now - 11 * dayMs).toISOString(), workoutName: '5. Push B', exerciseId: 'overhead-press', weight: 120, reps: 6, est1RM: 144 },
+                    { date: new Date(now - 4 * dayMs).toISOString(), workoutName: '5. Push B', exerciseId: 'overhead-press', weight: 125, reps: 6, est1RM: 150 }
+                ]
+            };
+        }
+
+        let appState = loadState();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return getDefaultState();
+                const parsed = JSON.parse(raw);
+
+                // Automatically determine the next workout in rotation on app open based on lastCompletedWorkoutId
+                if (parsed.workouts && parsed.workouts.length > 0 && parsed.lastCompletedWorkoutId) {
+                    const lastIdx = parsed.workouts.findIndex(w => w.id === parsed.lastCompletedWorkoutId);
+                    if (lastIdx !== -1) {
+                        const nextIdx = (lastIdx + 1) % parsed.workouts.length;
+                        parsed.activeWorkoutId = parsed.workouts[nextIdx].id;
+                    }
+                }
+                return parsed;
+            } catch (e) {
+                console.error('Failed to load state:', e);
+                return getDefaultState();
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Failed to save state:', e);
+            }
+        }
+
+        // =========================================================================
+        // 3. 1-REP MAX CALCULATION ENGINE (Epley + Brzycki Blended)
+        // =========================================================================
+        function calculate1RM(weight, reps) {
+            const w = parseFloat(weight);
+            const r = parseInt(reps, 10);
+            if (!w || w <= 0 || !r || r <= 0) return 0;
+            if (r === 1) return Math.round(w);
+            // Epley formula: w * (1 + r / 30) — industry standard for 2-12 rep sets
+            const epley = w * (1 + r / 30);
+            // Brzycki formula: w * (36 / (37 - r)) for low-rep accuracy
+            const brzycki = r < 37 ? w * (36 / (37 - r)) : epley;
+            return Math.round((epley + brzycki) / 2);
+        }
+
+        function getExerciseMeta(exerciseId) {
+            return EXERCISE_LIBRARY.find(e => e.id === exerciseId) || {
+                id: exerciseId,
+                name: exerciseId,
+                muscle: 'General',
+                equipment: 'Other',
+                cues: ['Maintain controlled tempo and full range of motion.']
+            };
+        }
+
+        function getActiveWorkout() {
+            return appState.workouts.find(w => w.id === appState.activeWorkoutId) || appState.workouts[0];
+        }
+
+        function getNextWorkoutInRotation(currentId) {
+            const idx = appState.workouts.findIndex(w => w.id === currentId);
+            if (idx === -1 || appState.workouts.length === 0) return null;
+            return appState.workouts[(idx + 1) % appState.workouts.length];
+        }
+
+        // =========================================================================
+        // 4. WORKOUT VIEW RENDERING (WITH SUPERSET GROUPING)
+        // =========================================================================
+        function renderWorkoutView() {
+            const activeWorkout = getActiveWorkout();
+            if (!activeWorkout) return;
+
+            // Update Header & Rotation Status
+            document.getElementById('active-workout-title').textContent = activeWorkout.name;
+            const scheduledNext = getNextWorkoutInRotation(appState.lastCompletedWorkoutId);
+            const isUpNext = scheduledNext && scheduledNext.id === activeWorkout.id;
+            document.getElementById('rotation-status-text').textContent = isUpNext
+                ? 'Up Next in Your Rotation'
+                : 'Selected Routine';
+
+            const followingWorkout = getNextWorkoutInRotation(activeWorkout.id);
+            document.getElementById('next-workout-preview').textContent = followingWorkout
+                ? `Completing saves your 1RM data and queues "${followingWorkout.name}" next.`
+                : 'Completing saves your 1RM data to your progress chart.';
+
+            // Update Unit Buttons
+            document.getElementById('unit-lbs').className = appState.unit === 'lbs'
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-zinc-800 text-white transition'
+                : 'px-2.5 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+            document.getElementById('unit-kg').className = appState.unit === 'kg'
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-zinc-800 text-white transition'
+                : 'px-2.5 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+
+            // Render Routine Pills
+            const pillsContainer = document.getElementById('routine-pills-container');
+            pillsContainer.innerHTML = appState.workouts.map(w => {
+                const isActive = w.id === activeWorkout.id;
+                const isNextScheduled = scheduledNext && scheduledNext.id === w.id;
+                return `
+                    <button onclick="selectWorkout('${w.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-2 ${
+                        isActive
+                            ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                    }">
+                        <span>${w.name}</span>
+                        ${isNextScheduled ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Next in rotation"></span>' : ''}
+                    </button>
+                `;
+            }).join('');
+
+            // Render Exercises Cards (Grouped by Superset when consecutive items share a supersetId)
+            const listContainer = document.getElementById('workout-exercises-list');
+            if (activeWorkout.exercises.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-10 text-center">
+                        <p class="text-sm font-semibold text-zinc-300">No exercises in this routine yet.</p>
+                        <p class="text-xs text-zinc-500 mt-1 mb-4">Search the exercise library above to build your workout.</p>
+                        <button onclick="openExerciseSearchModal()" class="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-bold">+ Add First Exercise</button>
+                    </div>
+                `;
+                return;
+            }
+
+            // Build contiguous blocks (either single exercise or a superset cluster)
+            const blocks = [];
+            activeWorkout.exercises.forEach((item, idx) => {
+                const prevBlock = blocks[blocks.length - 1];
+                if (item.supersetId && prevBlock && prevBlock.supersetId === item.supersetId) {
+                    prevBlock.items.push({ item, idx });
+                } else {
+                    blocks.push({
+                        supersetId: item.supersetId || null,
+                        items: [{ item, idx }]
+                    });
+                }
+            });
+
+            listContainer.innerHTML = blocks.map(block => {
+                const isSuperset = block.supersetId && block.items.length > 1;
+                const cardsHtml = block.items.map(({ item, idx }, subIdx) =>
+                    renderExerciseCard(item, idx, activeWorkout.exercises.length, isSuperset, subIdx)
+                ).join('');
+
+                if (isSuperset) {
+                    return `
+                        <div class="bg-indigo-950/20 border-2 border-indigo-500/35 rounded-3xl p-3 sm:p-4 space-y-3 shadow-lg">
+                            <div class="flex items-center justify-between px-1">
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-extrabold tracking-wide uppercase">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                                    <span>Superset (${block.items.length} Exercises)</span>
+                                </div>
+                                <span class="text-[11px] text-indigo-300/80 font-medium hidden sm:inline">Alternate back-to-back with minimal rest</span>
+                            </div>
+                            <div class="space-y-3">
+                                ${cardsHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return cardsHtml;
+            }).join('');
+        }
+
+        function renderExerciseCard(item, idx, totalCount, isSuperset, subIdx) {
+            const meta = getExerciseMeta(item.exerciseId);
+            const est1RM = calculate1RM(item.weight, item.reps);
+            const previousBest = getPreviousBest1RM(item.exerciseId);
+            const isPR = est1RM > previousBest && previousBest > 0;
+            const supersetLetter = isSuperset ? String.fromCharCode(65 + subIdx) : '';
+
+            return `
+                <div class="bg-zinc-900 border ${isSuperset ? 'border-indigo-500/25' : 'border-zinc-800/90'} rounded-2xl p-4 sm:p-5 shadow-md transition hover:border-zinc-700/90">
+                    <!-- Top Row: Title, Prescription, Superset Link & Remove -->
+                    <div class="flex items-start justify-between gap-3 mb-4">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${isSuperset ? `<span class="px-2 py-0.5 rounded-md bg-indigo-500 text-zinc-950 text-[11px] font-extrabold">SS-${supersetLetter}</span>` : ''}
+                                <h3 class="text-base sm:text-lg font-bold text-white">${meta.name}</h3>
+                                <span class="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 text-[11px] font-semibold">${meta.muscle}</span>
+                                ${item.prescription ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 text-[11px] font-mono-num font-semibold">${item.prescription}</span>` : ''}
+                                ${isPR ? '<span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-bold">NEW 1RM PR!</span>' : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${isSuperset ? `
+                                <button onclick="unlinkSuperset(${idx})" title="Unlink from Superset" class="px-2 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 text-[11px] font-semibold transition">
+                                    Unlink
+                                </button>
+                            ` : (idx < totalCount - 1 ? `
+                                <button onclick="linkWithNextSuperset(${idx})" title="Group with next exercise as a Superset" class="px-2 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-indigo-500/20 text-zinc-300 hover:text-indigo-300 text-[11px] font-semibold transition">
+                                    + Superset
+                                </button>
+                            ` : '')}
+                            <button onclick="toggleCues(${idx})" title="Form Cues" class="px-2.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-emerald-400 text-xs font-semibold flex items-center gap-1 transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span class="hidden sm:inline">Form Cues</span>
+                            </button>
+                            <button onclick="removeExerciseFromWorkout(${idx})" title="Remove Exercise" class="p-1.5 rounded-xl text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Weight, Reps & Suggested 1RM Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+                        <!-- Weight Input -->
+                        <div class="sm:col-span-4 bg-zinc-950 border border-zinc-800 rounded-xl p-3 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">Added Weight (${appState.unit})</span>
+                                <div class="flex gap-1">
+                                    <button onclick="adjustMetric(${idx}, 'weight', -5)" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center">-</button>
+                                    <button onclick="adjustMetric(${idx}, 'weight', 5)" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center">+</button>
+                                </div>
+                            </div>
+                            <input type="number" step="2.5" min="0" value="${item.weight}"
+                                onchange="updateMetric(${idx}, 'weight', this.value)"
+                                oninput="updateMetricLive(${idx}, 'weight', this.value)"
+                                class="w-full bg-transparent text-2xl font-extrabold font-mono-num text-white focus:outline-none">
+                        </div>
+
+                        <!-- Reps Input -->
+                        <div class="sm:col-span-4 bg-zinc-950 border border-zinc-800 rounded-xl p-3 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">Reps Performed</span>
+                                <div class="flex gap-1">
+                                    <button onclick="adjustMetric(${idx}, 'reps', -1)" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center">-</button>
+                                    <button onclick="adjustMetric(${idx}, 'reps', 1)" class="w-6 h-6 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center">+</button>
+                                </div>
+                            </div>
+                            <input type="number" step="1" min="1" max="50" value="${item.reps}"
+                                onchange="updateMetric(${idx}, 'reps', this.value)"
+                                oninput="updateMetricLive(${idx}, 'reps', this.value)"
+                                class="w-full bg-transparent text-2xl font-extrabold font-mono-num text-white focus:outline-none">
+                        </div>
+
+                        <!-- Suggested 1-Rep Max Display -->
+                        <div class="sm:col-span-4 bg-gradient-to-br from-emerald-950/50 to-zinc-950 border border-emerald-500/30 rounded-xl p-3 flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] uppercase tracking-wider font-bold text-emerald-400">Suggested 1RM</span>
+                                <button onclick="logSingleSetToHistory(${idx})" class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 hover:text-zinc-950 text-emerald-300 font-semibold transition">
+                                    Log Set
+                                </button>
+                            </div>
+                            <div class="flex items-baseline gap-1.5 mt-1">
+                                <span id="live-1rm-${idx}" class="text-2xl font-extrabold font-mono-num text-emerald-400">${est1RM}</span>
+                                <span class="text-xs font-semibold text-emerald-500/80">${appState.unit}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Form Cues Box -->
+                    <div id="cues-panel-${idx}" class="mt-3.5 bg-zinc-950/90 border border-zinc-800/90 rounded-xl p-3.5">
+                        <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-400 mb-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Execution & Form Cues</span>
+                        </div>
+                        <ul class="space-y-1.5 text-xs text-zinc-300">
+                            ${meta.cues.map(cue => `
+                                <li class="flex items-start gap-2">
+                                    <span class="text-emerald-500 font-bold mt-0.5">•</span>
+                                    <span class="leading-relaxed">${cue}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        function linkWithNextSuperset(idx) {
+            const workout = getActiveWorkout();
+            if (!workout || idx >= workout.exercises.length - 1) return;
+            const current = workout.exercises[idx];
+            const next = workout.exercises[idx + 1];
+            const sharedId = current.supersetId || next.supersetId || ('ss-' + Date.now());
+            current.supersetId = sharedId;
+            next.supersetId = sharedId;
+            saveState();
+            renderWorkoutView();
+            showToast('Grouped exercises into a Superset');
+        }
+
+        function unlinkSuperset(idx) {
+            const workout = getActiveWorkout();
+            if (!workout) return;
+            const targetId = workout.exercises[idx].supersetId;
+            if (!targetId) return;
+            workout.exercises[idx].supersetId = null;
+            // If only 1 item remains with that supersetId, clear it too
+            const remaining = workout.exercises.filter(e => e.supersetId === targetId);
+            if (remaining.length === 1) {
+                remaining[0].supersetId = null;
+            }
+            saveState();
+            renderWorkoutView();
+            showToast('Unlinked from Superset');
+        }
+
+        function getPreviousBest1RM(exerciseId) {
+            const entries = appState.history.filter(h => h.exerciseId === exerciseId);
+            if (entries.length === 0) return 0;
+            return Math.max(...entries.map(e => e.est1RM));
+        }
+
+        // =========================================================================
+        // 5. INTERACTIVE WEIGHT, REPS & WORKOUT ACTIONS
+        // =========================================================================
+        function updateMetricLive(idx, field, val) {
+            const workout = getActiveWorkout();
+            const num = parseFloat(val) || 0;
+            workout.exercises[idx][field] = num;
+            const new1RM = calculate1RM(workout.exercises[idx].weight, workout.exercises[idx].reps);
+            const el = document.getElementById(`live-1rm-${idx}`);
+            if (el) el.textContent = new1RM;
+            saveState();
+        }
+
+        function updateMetric(idx, field, val) {
+            updateMetricLive(idx, field, val);
+            renderWorkoutView();
+        }
+
+        function adjustMetric(idx, field, delta) {
+            const workout = getActiveWorkout();
+            const current = parseFloat(workout.exercises[idx][field]) || 0;
+            const minVal = field === 'reps' ? 1 : 0;
+            workout.exercises[idx][field] = Math.max(minVal, current + delta);
+            saveState();
+            renderWorkoutView();
+        }
+
+        function toggleCues(idx) {
+            const panel = document.getElementById(`cues-panel-${idx}`);
+            if (panel) {
+                panel.classList.toggle('hidden');
+            }
+        }
+
+        function removeExerciseFromWorkout(idx) {
+            const workout = getActiveWorkout();
+            const removed = workout.exercises.splice(idx, 1)[0];
+            saveState();
+            renderWorkoutView();
+            showToast(`Removed ${getExerciseMeta(removed.exerciseId).name}`);
+        }
+
+        function logSingleSetToHistory(idx) {
+            const workout = getActiveWorkout();
+            const item = workout.exercises[idx];
+            const est1RM = calculate1RM(item.weight, item.reps);
+            if (est1RM <= 0) {
+                showToast('Enter weight and reps first');
+                return;
+            }
+            appState.history.push({
+                date: new Date().toISOString(),
+                workoutName: workout.name.split('(')[0].trim(),
+                exerciseId: item.exerciseId,
+                weight: item.weight,
+                reps: item.reps,
+                est1RM
+            });
+            saveState();
+            renderWorkoutView();
+            showToast(`Logged ${getExerciseMeta(item.exerciseId).name}: ${est1RM} ${appState.unit} Est. 1RM`);
+        }
+
+        function completeCurrentWorkout() {
+            const workout = getActiveWorkout();
+            if (!workout) return;
+
+            const timestamp = new Date().toISOString();
+            let loggedCount = 0;
+
+            workout.exercises.forEach(item => {
+                const est1RM = calculate1RM(item.weight, item.reps);
+                if (est1RM > 0) {
+                    appState.history.push({
+                        date: timestamp,
+                        workoutName: workout.name.split('(')[0].trim(),
+                        exerciseId: item.exerciseId,
+                        weight: item.weight,
+                        reps: item.reps,
+                        est1RM
+                    });
+                    loggedCount++;
+                }
+            });
+
+            // Mark this workout completed and advance activeWorkoutId to the NEXT workout in rotation
+            appState.lastCompletedWorkoutId = workout.id;
+            const nextWorkout = getNextWorkoutInRotation(workout.id);
+            if (nextWorkout) {
+                appState.activeWorkoutId = nextWorkout.id;
+            }
+
+            saveState();
+            renderWorkoutView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Workout complete! Logged ${loggedCount} lifts. Next up: ${nextWorkout ? nextWorkout.name : 'Done'}`);
+        }
+
+        function selectWorkout(workoutId) {
+            appState.activeWorkoutId = workoutId;
+            saveState();
+            renderWorkoutView();
+        }
+
+        function setUnit(unit) {
+            if (appState.unit === unit) return;
+            const factor = unit === 'kg' ? 0.453592 : 2.20462;
+
+            // Convert current workout weights
+            appState.workouts.forEach(w => {
+                w.exercises.forEach(ex => {
+                    ex.weight = Math.round((ex.weight * factor) * 2) / 2;
+                });
+            });
+
+            // Convert historical records so chart remains consistent
+            appState.history.forEach(h => {
+                h.weight = Math.round((h.weight * factor) * 2) / 2;
+                h.est1RM = Math.round(h.est1RM * factor);
+            });
+
+            appState.unit = unit;
+            saveState();
+            renderWorkoutView();
+            if (!document.getElementById('view-analytics').classList.contains('hidden')) {
+                renderAnalyticsView();
+            }
+            showToast(`Switched units to ${unit.toUpperCase()}`);
+        }
+
+        // =========================================================================
+        // 6. EXERCISE SEARCH MODAL LOGIC
+        // =========================================================================
+        function openExerciseSearchModal() {
+            document.getElementById('search-modal').classList.remove('hidden');
+            document.getElementById('exercise-search-input').value = '';
+            appState.selectedMuscleFilter = 'All';
+            renderMuscleFilterChips();
+            filterExerciseLibrary();
+            setTimeout(() => document.getElementById('exercise-search-input').focus(), 50);
+        }
+
+        function closeExerciseSearchModal() {
+            document.getElementById('search-modal').classList.add('hidden');
+        }
+
+        function renderMuscleFilterChips() {
+            const muscles = ['All', ...new Set(EXERCISE_LIBRARY.map(e => e.muscle))];
+            const container = document.getElementById('muscle-filter-chips');
+            container.innerHTML = muscles.map(m => {
+                const active = appState.selectedMuscleFilter === m;
+                return `
+                    <button onclick="setMuscleFilter('${m}')" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition ${
+                        active ? 'bg-emerald-500 text-zinc-950' : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    }">${m}</button>
+                `;
+            }).join('');
+        }
+
+        function setMuscleFilter(muscle) {
+            appState.selectedMuscleFilter = muscle;
+            renderMuscleFilterChips();
+            filterExerciseLibrary();
+        }
+
+        function filterExerciseLibrary() {
+            const query = document.getElementById('exercise-search-input').value.toLowerCase().trim();
+            const muscle = appState.selectedMuscleFilter;
+
+            const filtered = EXERCISE_LIBRARY.filter(ex => {
+                const matchesMuscle = muscle === 'All' || ex.muscle === muscle;
+                const matchesQuery = !query ||
+                    ex.name.toLowerCase().includes(query) ||
+                    ex.muscle.toLowerCase().includes(query) ||
+                    ex.equipment.toLowerCase().includes(query);
+                return matchesMuscle && matchesQuery;
+            });
+
+            const container = document.getElementById('search-results-container');
+            if (filtered.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm text-zinc-500 py-8">No matching exercises found.</p>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(ex => `
+                <div class="bg-zinc-950 border border-zinc-800/90 hover:border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h4 class="text-sm font-bold text-white">${ex.name}</h4>
+                            <span class="px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 text-[10px] font-semibold">${ex.muscle}</span>
+                        </div>
+                        <p class="text-xs text-zinc-400 mt-1 line-clamp-1">Cue: ${ex.cues[0]}</p>
+                    </div>
+                    <button onclick="addExerciseToActiveWorkout('${ex.id}')" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold transition">
+                        + Add
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addExerciseToActiveWorkout(exerciseId) {
+            const workout = getActiveWorkout();
+            if (!workout) return;
+
+            // Pre-fill with user's most recent weight/reps for this exercise if available
+            const past = [...appState.history].reverse().find(h => h.exerciseId === exerciseId);
+            const defaultWeight = past ? past.weight : (appState.unit === 'lbs' ? 95 : 40);
+            const defaultReps = past ? past.reps : 8;
+
+            workout.exercises.push({
+                exerciseId,
+                weight: defaultWeight,
+                reps: defaultReps
+            });
+
+            saveState();
+            closeExerciseSearchModal();
+            renderWorkoutView();
+            showToast(`Added ${getExerciseMeta(exerciseId).name} to ${workout.name}`);
+        }
+
+        // =========================================================================
+        // 7. NEW WORKOUT ROUTINE MODAL
+        // =========================================================================
+        function openNewRoutineModal() {
+            document.getElementById('new-routine-modal').classList.remove('hidden');
+            document.getElementById('new-routine-name').value = '';
+            setTimeout(() => document.getElementById('new-routine-name').focus(), 50);
+        }
+
+        function closeNewRoutineModal() {
+            document.getElementById('new-routine-modal').classList.add('hidden');
+        }
+
+        function createNewRoutine() {
+            const nameInput = document.getElementById('new-routine-name').value.trim();
+            if (!nameInput) {
+                showToast('Please enter a workout name');
+                return;
+            }
+            const newId = 'workout-' + Date.now();
+            appState.workouts.push({
+                id: newId,
+                name: nameInput,
+                exercises: []
+            });
+            appState.activeWorkoutId = newId;
+            saveState();
+            closeNewRoutineModal();
+            renderWorkoutView();
+            showToast(`Created "${nameInput}"`);
+        }
+
+        // =========================================================================
+        // 8. ANALYTICS & D3.JS 1RM TREND CHART
+        // =========================================================================
+        function renderAnalyticsView() {
+            const select = document.getElementById('chart-exercise-select');
+            const loggedIds = [...new Set(appState.history.map(h => h.exerciseId))];
+
+            // Ensure all library exercises can be selected, prioritizing ones with data
+            const allOptions = [
+                ...loggedIds,
+                ...EXERCISE_LIBRARY.map(e => e.id).filter(id => !loggedIds.includes(id))
+            ];
+
+            const currentVal = select.value;
+            select.innerHTML = allOptions.map(id => {
+                const meta = getExerciseMeta(id);
+                const count = appState.history.filter(h => h.exerciseId === id).length;
+                return `<option value="${id}">${meta.name} (${count} logs)</option>`;
+            }).join('');
+
+            if (currentVal && allOptions.includes(currentVal)) {
+                select.value = currentVal;
+            } else if (loggedIds.length > 0) {
+                select.value = loggedIds[0];
+            }
+
+            renderTrendChart();
+            renderHistoryLogList();
+        }
+
+        function renderTrendChart() {
+            const exerciseId = document.getElementById('chart-exercise-select').value;
+            const container = document.getElementById('d3-chart-container');
+            container.innerHTML = '';
+
+            const records = appState.history
+                .filter(h => h.exerciseId === exerciseId)
+                .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            // Update Summary Cards
+            const currentEl = document.getElementById('stat-current-1rm');
+            const peakEl = document.getElementById('stat-peak-1rm');
+            const deltaEl = document.getElementById('stat-delta-1rm');
+
+            if (records.length === 0) {
+                currentEl.textContent = '--';
+                peakEl.textContent = '--';
+                deltaEl.textContent = '--';
+                container.innerHTML = `
+                    <div class="w-full h-full flex flex-col items-center justify-center text-center p-6">
+                        <p class="text-sm font-semibold text-zinc-400">No logged sets for this lift yet.</p>
+                        <p class="text-xs text-zinc-500 mt-1">Complete a workout or tap "Log Set" to plot your 1RM trend.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const latest = records[records.length - 1].est1RM;
+            const first = records[0].est1RM;
+            const peak = Math.max(...records.map(r => r.est1RM));
+            const diff = latest - first;
+
+            currentEl.textContent = `${latest} ${appState.unit}`;
+            peakEl.textContent = `${peak} ${appState.unit}`;
+            deltaEl.textContent = `${diff >= 0 ? '+' : ''}${diff} ${appState.unit}`;
+            deltaEl.className = `text-xl sm:text-2xl font-extrabold font-mono-num mt-1 block ${diff >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            // D3 Dimensions
+            const bounds = container.getBoundingClientRect();
+            const width = bounds.width || 600;
+            const height = bounds.height || 260;
+            const margin = { top: 20, right: 24, bottom: 32, left: 46 };
+            const innerW = width - margin.left - margin.right;
+            const innerH = height - margin.top - margin.bottom;
+
+            const svg = d3.select('#d3-chart-container')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height)
+                .attr('viewBox', `0 0 ${width} ${height}`);
+
+            // Gradient definition
+            const defs = svg.append('defs');
+            const gradient = defs.append('linearGradient')
+                .attr('id', 'area-gradient')
+                .attr('x1', '0%').attr('y1', '0%')
+                .attr('x2', '0%').attr('y2', '100%');
+            gradient.append('stop').attr('offset', '0%').attr('stop-color', '#10b981').attr('stop-opacity', 0.35);
+            gradient.append('stop').attr('offset', '100%').attr('stop-color', '#10b981').attr('stop-opacity', 0.0);
+
+            const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+            // Scales
+            const xScale = d3.scalePoint()
+                .domain(records.map((_, i) => i))
+                .range([0, innerW])
+                .padding(0.2);
+
+            const minVal = d3.min(records, d => d.est1RM);
+            const maxVal = d3.max(records, d => d.est1RM);
+            const pad = Math.max(10, Math.round((maxVal - minVal) * 0.25));
+
+            const yScale = d3.scaleLinear()
+                .domain([Math.max(0, minVal - pad), maxVal + pad])
+                .range([innerH, 0]);
+
+            // Horizontal Gridlines
+            g.append('g')
+                .attr('class', 'grid')
+                .call(d3.axisLeft(yScale).ticks(5).tickSize(-innerW).tickFormat(''))
+                .selectAll('line')
+                .attr('stroke', '#27272a')
+                .attr('stroke-dasharray', '3,3');
+            g.selectAll('.domain').remove();
+
+            // Y Axis
+            g.append('g')
+                .call(d3.axisLeft(yScale).ticks(5))
+                .selectAll('text')
+                .attr('fill', '#a1a1aa')
+                .attr('font-size', '11px')
+                .attr('font-family', 'JetBrains Mono, monospace');
+
+            // X Axis
+            const xAxis = d3.axisBottom(xScale)
+                .tickFormat(i => {
+                    const d = new Date(records[i].date);
+                    return `${d.getMonth() + 1}/${d.getDate()}`;
+                });
+
+            g.append('g')
+                .attr('transform', `translate(0,${innerH})`)
+                .call(xAxis)
+                .selectAll('text')
+                .attr('fill', '#a1a1aa')
+                .attr('font-size', '11px');
+
+            g.selectAll('.domain, .tick line').attr('stroke', '#3f3f46');
+
+            // Area & Line Generators
+            const area = d3.area()
+                .x((_, i) => xScale(i))
+                .y0(innerH)
+                .y1(d => yScale(d.est1RM))
+                .curve(d3.curveMonotoneX);
+
+            const line = d3.line()
+                .x((_, i) => xScale(i))
+                .y(d => yScale(d.est1RM))
+                .curve(d3.curveMonotoneX);
+
+            g.append('path')
+                .datum(records)
+                .attr('fill', 'url(#area-gradient)')
+                .attr('d', area);
+
+            g.append('path')
+                .datum(records)
+                .attr('fill', 'none')
+                .attr('stroke', '#10b981')
+                .attr('stroke-width', 3)
+                .attr('d', line);
+
+            // Data Points & Value Labels
+            g.selectAll('.dot')
+                .data(records)
+                .enter()
+                .append('circle')
+                .attr('cx', (_, i) => xScale(i))
+                .attr('cy', d => yScale(d.est1RM))
+                .attr('r', 5)
+                .attr('fill', '#09090b')
+                .attr('stroke', '#10b981')
+                .attr('stroke-width', 2.5);
+
+            g.selectAll('.label')
+                .data(records)
+                .enter()
+                .append('text')
+                .attr('x', (_, i) => xScale(i))
+                .attr('y', d => yScale(d.est1RM) - 10)
+                .attr('text-anchor', 'middle')
+                .attr('fill', '#fafafa')
+                .attr('font-size', '11px')
+                .attr('font-weight', '700')
+                .attr('font-family', 'JetBrains Mono, monospace')
+                .text(d => d.est1RM);
+        }
+
+        function renderHistoryLogList() {
+            const container = document.getElementById('history-log-list');
+            const recent = [...appState.history].reverse().slice(0, 20);
+
+            if (recent.length === 0) {
+                container.innerHTML = `<p class="text-xs text-zinc-500">No session logs recorded yet.</p>`;
+                return;
+            }
+
+            container.innerHTML = recent.map(entry => {
+                const meta = getExerciseMeta(entry.exerciseId);
+                const dateStr = new Date(entry.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+                return `
+                    <div class="bg-zinc-950 border border-zinc-800/80 rounded-xl px-4 py-3 flex items-center justify-between gap-2">
+                        <div>
+                            <span class="text-sm font-bold text-zinc-100 block">${meta.name}</span>
+                            <span class="text-[11px] text-zinc-400">${dateStr} • ${entry.weight} ${appState.unit} × ${entry.reps} reps</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-zinc-400 block">Est. 1RM</span>
+                            <span class="text-sm font-extrabold font-mono-num text-emerald-400">${entry.est1RM} ${appState.unit}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function resetDemoData() {
+            localStorage.removeItem(STORAGE_KEY);
+            appState = loadState();
+            renderWorkoutView();
+            renderAnalyticsView();
+            showToast('Sample progression data restored');
+        }
+
+        // =========================================================================
+        // 9. NAVIGATION & TOAST NOTIFICATIONS
+        // =========================================================================
+        function switchView(viewName) {
+            const workoutView = document.getElementById('view-workout');
+            const analyticsView = document.getElementById('view-analytics');
+            const navWorkout = document.getElementById('nav-workout');
+            const navAnalytics = document.getElementById('nav-analytics');
+
+            if (viewName === 'workout') {
+                workoutView.classList.remove('hidden');
+                analyticsView.classList.add('hidden');
+                navWorkout.classList.add('tab-active');
+                navWorkout.classList.remove('text-zinc-400');
+                navAnalytics.classList.remove('tab-active');
+                navAnalytics.classList.add('text-zinc-400');
+                renderWorkoutView();
+            } else {
+                workoutView.classList.add('hidden');
+                analyticsView.classList.remove('hidden');
+                navAnalytics.classList.add('tab-active');
+                navAnalytics.classList.remove('text-zinc-400');
+                navWorkout.classList.remove('tab-active');
+                navWorkout.classList.add('text-zinc-400');
+                renderAnalyticsView();
+            }
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-zinc-900 border border-emerald-500/40 text-zinc-100 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-300';
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Redraw D3 chart smoothly on window resize
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('view-analytics').classList.contains('hidden')) {
+                renderTrendChart();
+            }
+        });
+
+        // Initial Boot
+        window.addEventListener('DOMContentLoaded', () => {
+            renderWorkoutView();
+        });
+    </script>
+</body>
+</html>
